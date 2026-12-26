@@ -40,6 +40,9 @@ input:invalid{border-color:#ff997b}
 #duration0,#duration1{font-size:clamp(14px,3.6vw,17px)}
 #duration0,#duration1{word-break:keep-all;line-break:strict}
 #plan tr+tr{border-top:1px solid #2b405e}
+details h3{font-size:16px;margin:18px 0 6px;color:#efcd88}
+.formulas p{font-size:14px;line-height:1.7;margin:6px 0}
+#calc0{color:#67e4d1}#calc1{color:#c3afff}
 </style>
 <main>
 <header><div><small>FGO　/　クリスマス 2026</small><h1>箱イベ周回比較</h1></div><button id="reset">初期値に戻す</button></header>
@@ -66,10 +69,28 @@ input:invalid{border-color:#ff997b}
 <details><summary>周回時間も比較する</summary><table id="times"></table></details>
 <details><summary>期待値の設定・計算方法</summary>
 <table id="base"></table>
-<p id="plain">金リンゴ換算 ＝ 1箱の消費AP ÷ 最大AP。現在の所持APは差し引きません。</p>
-<p id="adjusted" hidden>金リンゴ換算 ＝（1箱の消費AP − 自然回復分）÷ 最大AP。現在の所持APは差し引きません。ONのときは周回秒数を300で割り、回復の端数も長期平均に含めます。AP上限で回復が止まる時間は考慮していません。</p>
+<div class="formulas">
+<h3>目標までの計算式</h3>
+<p>礼装ボーナス ＝ 無凸枚数 ＋ 完凸枚数 × 2</p>
 <p>1周の期待値 ＝ 礼装なしの平均個数 ＋ 平均枠数 × 礼装ボーナス</p>
-<p>1箱の周回数 ＝ 必要数 ÷ 1周の期待値。周回数と消費APは余りを次の箱に持ち越した長期平均です。満タン時の箱数は最大APで回れる整数周分です。実際のドロップにはばらつきがあります。</p>
+<p>必要周回数 ＝ 目標箱数 × 1箱の必要数 ÷ 1周の期待値（端数切り上げ）</p>
+<p>所要時間 ＝ 必要周回数 × 1周の秒数</p>
+<p>必要総AP ＝ 必要周回数 × 1周の消費AP</p>
+<p id="plain">必要な金リンゴ ＝ 必要総AP ÷ 最大AP（端数切り上げ）</p>
+<div id="adjusted" hidden>
+<p>自然回復AP ＝（必要周回数 − 1）× 1周の秒数 ÷ 300（端数切り捨て）</p>
+<p>最終周の開始までに消費したAPを回復の上限とします。AP満タンで回復が止まる時間は考慮しません。</p>
+<p>必要な金リンゴ ＝（必要総AP − 自然回復AP）÷ 最大AP（端数切り上げ）</p>
+</div>
+<h3>今の設定で必要な金リンゴ</h3>
+<p id="calc0"></p><p id="calc1"></p>
+<p>所持APゼロから開始し、余ったAPは次の周回に持ち越します。例えば最大APが152で、残り28APのときに金リンゴを1個使うと、28 ＋ 152 ＝ 180APになります。</p>
+<h3>1箱あたりの平均</h3>
+<p>周回数 ＝ 1箱の必要数 ÷ 1周の期待値</p>
+<p>消費AP ＝ 1箱の平均周回数 × 1周の消費AP</p>
+<p id="perBox"></p>
+<p>1箱ごとの切り上げは行いません。満タン時の箱数は最大APで回れる整数周分です。実際のドロップにはばらつきがあります。</p>
+</div>
 <p>秒数の初期値は6積み高速編成の目安です。<a href="https://kamigame.jp/fgo/page/454476871879398186.html">90+は75秒</a>、<a href="https://kamigame.jp/fgo/page/454621849456739524.html">90++は80秒</a>。端末に合わせて、再出撃まで含めた平均秒数に調整できます。</p>
 <p>初期値の出典　<a href="https://kamigame.jp/fgo/page/453472298373010050.html">ドロップ集計</a>　<a href="https://w.atwiki.jp/f_go/pages/40.html">最大AP</a>　<a href="https://gamewith.jp/fgo/article/show/596504">90+</a>　<a href="https://gamewith.jp/fgo/article/show/596627">90++</a>　<a href="https://gamewith.jp/fgo/article/show/596123">必要数</a></p>
 </details>
@@ -140,6 +161,7 @@ function update(){
  for(const id of ['recovered0','totalRecovery0','netAP0','equivalent0'])$(id).parentElement.hidden=!regen;
  $('interval').hidden=$('adjusted').hidden=!regen;
  $('plain').hidden=regen;
+ $('perBox').textContent=regen?'金リンゴ換算 ＝（1箱の消費AP − 1箱の所要秒数 ÷ 300）÷ 最大AP。回復の端数も含め、最低0個とします。':'金リンゴ換算 ＝ 1箱の消費AP ÷ 最大AP';
  const s={};
  let cardsValid=true;
  for(const k in defaults)s[k]=$(k).validity.valid?Number($(k).value):NaN;
@@ -174,6 +196,8 @@ function update(){
  show('goalRuns',runs,'周');
  $('duration'+i).textContent=duration(runs*seconds);
  show('fruit',apples,'個');
+ const amount=regen?'（'+totalAP.toLocaleString('ja-JP')+' − '+recovered.toLocaleString('ja-JP')+'）':totalAP.toLocaleString('ja-JP');
+ $('calc'+i).textContent=(i?'90++　':'90+　')+(Number.isFinite(apples)?amount+' ÷ '+cap+' → '+apples.toLocaleString('ja-JP')+'個':'—');
  show('drop',drop,'個');show('laps',laps,'周');show('needed',laps*s.ap,'AP',1);
  show('recovered',recovery,'AP');
  show('apples',valid?(laps*s.ap-recovery)/cap:NaN,'個',3);
