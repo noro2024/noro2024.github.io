@@ -123,7 +123,9 @@ row('plan','目標まで','', 'heading');
 row('plan','秒数 / 周','sec','number');
 row('plan','必要周回数','goalRuns');
 row('plan','所要時間','duration');
+row('plan','必要総AP','totalAP');
 row('plan','自然回復','totalRecovery');
+row('plan','金リンゴで補うAP','netAP');
 row('plan','金リンゴ換算','equivalent');
 row('plan','必要な金リンゴ','fruit');
 function duration(seconds){
@@ -135,7 +137,7 @@ let regen=false;
 function update(){
  $('regen').setAttribute('aria-checked',String(regen));
  $('regen').textContent=regen?'ON':'OFF';
- for(const id of ['recovered0','totalRecovery0','equivalent0'])$(id).parentElement.hidden=!regen;
+ for(const id of ['recovered0','totalRecovery0','netAP0','equivalent0'])$(id).parentElement.hidden=!regen;
  $('interval').hidden=$('adjusted').hidden=!regen;
  $('plain').hidden=regen;
  const s={};
@@ -160,7 +162,12 @@ function update(){
  const runs=Math.max(1,Math.ceil(total-Number.EPSILON*total));
  const seconds=s['sec'+i];
  const recovered=regen?Math.min((runs-1)*s.ap,Math.floor((runs-1)*seconds/300)):0;
- const equivalent=valid?(runs*s.ap-recovered)/cap:NaN;
+ const totalAP=runs*s.ap;
+ const netAP=totalAP-recovered;
+ const equivalent=valid?netAP/cap:NaN;
+ for(const [id,value] of [['totalAP',totalAP],['netAP',netAP]]){
+  $(id+i).textContent=Number.isFinite(value)?value.toLocaleString('ja-JP')+' AP':'—';
+ }
  const apples=Math.ceil(equivalent);
  show('totalRecovery',recovered,'AP');
  show('equivalent',equivalent,'個分',3);
