@@ -37,7 +37,8 @@ input:invalid{border-color:#ff997b}
 #goal input{width:100px}
 #plan td{overflow-wrap:anywhere}
 #plan tr:last-child td{color:#ffda8a;font-size:20px}
-#plan tr:nth-child(3) td{font-size:clamp(14px,3.6vw,17px)}
+#duration0,#duration1{font-size:clamp(14px,3.6vw,17px)}
+#duration0,#duration1{word-break:keep-all;line-break:strict}
 #plan tr+tr{border-top:1px solid #2b405e}
 </style>
 <main>
@@ -104,7 +105,7 @@ function row(table,title,id,type){
 row('compare','無凸（＋1）','normal','cards');
 row('compare','完凸（＋2）','full','cards');
 row('compare','礼装ボーナス','bonus');
-row('compare','秒数 / 周','sec','number');
+
 row('compare','期待値 / 周','drop');
 row('compare','周回数 / 箱','laps','big');
 row('compare','消費AP / 箱','needed');
@@ -119,26 +120,29 @@ row('base','クエスト','','heading');
 row('base','礼装なし / 周','base','number');
 row('base','平均枠数 / 周','slots','number');
 row('plan','目標まで','', 'heading');
+row('plan','秒数 / 周','sec','number');
 row('plan','必要周回数','goalRuns');
 row('plan','所要時間','duration');
-row('plan','金リンゴ','fruit');
+row('plan','自然回復','totalRecovery');
+row('plan','金リンゴ換算','equivalent');
+row('plan','必要な金リンゴ','fruit');
 function duration(seconds){
  if(!Number.isFinite(seconds))return '—';
- const minutes=Math.ceil(seconds/60);
- return minutes>=60?Math.floor(minutes/60)+'時間'+minutes%60+'分':minutes+'分';
+ const t=Math.ceil(seconds);
+ return (t>=3600?Math.floor(t/3600)+'時間\u200b':'')+(t>=60?Math.floor(t/60)%60+'分\u200b':'')+(t%60?t%60+'秒':'');
 }
 let regen=false;
 function update(){
  $('regen').setAttribute('aria-checked',String(regen));
  $('regen').textContent=regen?'ON':'OFF';
- $('recovered0').parentElement.hidden=!regen;
+ for(const id of ['recovered0','totalRecovery0','equivalent0'])$(id).parentElement.hidden=!regen;
  $('interval').hidden=$('adjusted').hidden=!regen;
  $('plain').hidden=regen;
  const s={};
  let cardsValid=true;
  for(const k in defaults)s[k]=$(k).validity.valid?Number($(k).value):NaN;
  $('note').textContent=!s.target?'目標箱数は1以上の整数で入力してください。':
- '0箱・所持APゼロからの目安です。平均ドロップで計算し、周回数・分・金リンゴは切り上げます。'+(regen?'最終周の開始までに自然回復するAPを差し引きます。':'');
+ (regen?'最終周の開始までの回復APを引き、金リンゴは端数を切り上げます。':'自然回復がOFFのため、秒数を変えても金リンゴの必要数は変わりません。')+' 0箱・所持APゼロからの目安です。';
  const cap=maxAP(s.level);
  const valid=Number.isFinite(s.level);
  $('cap').textContent=valid?cap:'—';
@@ -156,7 +160,10 @@ function update(){
  const runs=Math.max(1,Math.ceil(total-Number.EPSILON*total));
  const seconds=s['sec'+i];
  const recovered=regen?Math.min((runs-1)*s.ap,Math.floor((runs-1)*seconds/300)):0;
- const apples=valid?Math.ceil((runs*s.ap-recovered)/cap):NaN;
+ const equivalent=valid?(runs*s.ap-recovered)/cap:NaN;
+ const apples=Math.ceil(equivalent);
+ show('totalRecovery',recovered,'AP');
+ show('equivalent',equivalent,'個分',3);
  show('goalRuns',runs,'周');
  $('duration'+i).textContent=duration(runs*seconds);
  show('fruit',apples,'個');
@@ -197,7 +204,8 @@ try{
 }catch{}
 load({...defaults,...saved});
 $('regen').onclick=()=>{regen=!regen;update()};
-document.addEventListener('input',update);
+for(const event of ['input','change','compositionend'])document.addEventListener(event,update);
+window.addEventListener('pageshow',update);
 $('reset').onclick=()=>load(defaults);
 </script>
 </html>
