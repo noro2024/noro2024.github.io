@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FGO 箱イベ周回比較</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c1526;color:#eef4ff;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums;color-scheme:dark}
+main{max-width:650px;margin:auto;padding:32px 14px}
+header,.settings,label{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:24px;margin:0}small{color:#efcd88;letter-spacing:.08em}
+button,input,select{font:inherit;color:inherit;background:#101c31;border:1px solid #435574;border-radius:8px;text-align:center;padding:6px}
+input,select{width:85px;font-size:16px}button,summary,select{cursor:pointer}button{font-size:13px;padding:7px 10px}
+section,details{background:#16243b;border:1px solid #2b405e;border-radius:15px;padding:15px;margin-top:14px}
+.settings{display:grid;grid-template-columns:1fr 1fr;gap:12px 28px}
+output{width:85px;text-align:center;font-size:21px;font-weight:700;color:#efcd88}
+#runs{grid-column:1/-1;text-align:center;border-top:1px solid #324560;padding-top:10px;color:#ebd6aa}
+table{border-collapse:collapse;width:100%;text-align:center;table-layout:fixed}
+th,td{padding:8px 0}th{font-weight:500;text-align:left;color:#bdcce2;width:38%}
+td{font-weight:650;font-size:17px}thead td{font-size:23px}
+td:nth-child(2){--accent:#67e4d1}td:last-child{--accent:#c3afff}
+thead td,.big td{color:var(--accent)}
+.big{background:#101c31}.big td{font-size:26px}
+.toggle{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between}
+#regen{min-width:74px;border-radius:20px;font-weight:700;color:#bfd0ed}
+#regen[aria-checked=true]{background:#67e4d1;color:#102139}
+#apples0,#apples1{color:#ffda8a;font-size:clamp(17px,5vw,24px)}
+#bonus0,#bonus1{font-size:14px}
+th,td{padding:6px 0}
+summary,footer,p{color:#b4c4db;font-size:13px}summary{font-size:14px}
+footer{margin:14px 3px}p{margin:9px 0 0}a{color:#b6d7ff}
+input:invalid{border-color:#ff997b}
+@media(max-width:500px){main{padding:16px 9px}section,details{padding:10px}body{font-size:13px}.settings{gap:10px}label{gap:3px}input,select,output{width:66px}h1{font-size:21px}.big td{font-size:22px}td{font-size:16px}}
+@media(max-width:365px){.settings label{flex-direction:column}}
+#goal{border-color:#6f6047}
+#goal label{justify-content:flex-start;font-weight:650;font-size:16px;gap:10px}
+#goal input{width:100px}
+#plan td{overflow-wrap:anywhere}
+#plan tr:last-child td{color:#ffda8a;font-size:20px}
+#plan tr:nth-child(3) td{font-size:clamp(14px,3.6vw,17px)}
+#plan tr+tr{border-top:1px solid #2b405e}
+</style>
+<main>
+<header><div><small>FGO　/　クリスマス 2026</small><h1>箱イベ周回比較</h1></div><button id="reset">初期値に戻す</button></header>
+<section class="settings">
+<label>マスターLv<input id="level" type="number" min="1" max="200" required inputmode="numeric"></label>
+<label>最大AP<output id="cap" for="level"></output></label>
+<label>消費AP / 周<input id="ap" type="number" min="1" required inputmode="numeric"></label>
+<label>必要数 / 1箱<input id="cost" type="number" min="1" required inputmode="numeric"></label>
+<div class="toggle">AP自然回復<span id="interval" hidden>（5分で1AP）</span><button id="regen" role="switch" aria-label="周回中の自然回復を含める" aria-checked="false">OFF</button></div>
+<div id="runs" aria-live="polite"></div>
+</section>
+<section id="goal">
+<label>目標箱数<input id="target" type="number" inputmode="numeric" min="1" required>箱</label>
+<table id="plan" aria-live="polite" aria-label="目標までの見込み"></table>
+<p id="note"></p>
+</section>
+<section>
+<table>
+<thead><tr><th>クエスト</th><td>90+</td><td>90++</td></tr></thead>
+<tbody id="compare"></tbody>
+</table>
+<p>サポート込みで合計6枚まで。金リンゴは余ったAPを持ち越す場合の平均です。</p>
+</section>
+<details><summary>周回時間も比較する</summary><table id="times"></table></details>
+<details><summary>期待値の設定・計算方法</summary>
+<table id="base"></table>
+<p id="plain">金リンゴ換算 ＝ 1箱の消費AP ÷ 最大AP。現在の所持APは差し引きません。</p>
+<p id="adjusted" hidden>金リンゴ換算 ＝（1箱の消費AP − 自然回復分）÷ 最大AP。現在の所持APは差し引きません。ONのときは周回秒数を300で割り、回復の端数も長期平均に含めます。AP上限で回復が止まる時間は考慮していません。</p>
+<p>1周の期待値 ＝ 礼装なしの平均個数 ＋ 平均枠数 × 礼装ボーナス</p>
+<p>1箱の周回数 ＝ 必要数 ÷ 1周の期待値。周回数と消費APは余りを次の箱に持ち越した長期平均です。満タン時の箱数は最大APで回れる整数周分です。実際のドロップにはばらつきがあります。</p>
+<p>初期値の出典　<a href="https://kamigame.jp/fgo/page/453472298373010050.html">ドロップ集計</a>　<a href="https://w.atwiki.jp/f_go/pages/40.html">最大AP</a>　<a href="https://gamewith.jp/fgo/article/show/596504">90+</a>　<a href="https://gamewith.jp/fgo/article/show/596627">90++</a>　<a href="https://gamewith.jp/fgo/article/show/596123">必要数</a></p>
+</details>
+<footer>クリスマス2026の「わるい子くつした」を基準にした概算です。</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function maxAP(lv){
+ if(lv<10)return lv+19;
+ if(lv<15)return lv+21;
+ if(lv<20)return lv+23;
+ if(lv<=100)return lv+25;
+ if(lv<=120)return 126+Math.floor((lv-101)/2);
+ return 136+[125,129,133,137,143,147,153,157,163,167,173,177,183,187,193,197].filter(n=>lv>=n).length;
+}
+const defaults={target:100,level:200,ap:40,cost:600,normal0:5,full0:1,normal1:4,full1:1,sec0:80,sec1:95,base0:49.8,base1:56,slots0:16.6,slots1:18.7};
+const key='fgo-xmas-26-v3';
+function row(table,title,id,type){
+ const tr=$(table).insertRow();
+ if(type==='big')tr.className='big';
+ tr.innerHTML='<th scope="row">'+title+'</th>';
+ ['90+','90++'].forEach((name,i)=>{
+ const td=tr.insertCell();
+ if(type==='number'||type==='cards'){
+ const field=document.createElement('input');
+ Object.assign(field,{type:'number',min:id==='slots'?0:0.01,step:'any',required:true,inputMode:'decimal'});
+ if(type==='cards')Object.assign(field,{min:0,max:6,step:1,inputMode:'numeric'});
+ field.id=id+i;field.setAttribute('aria-label',name+' '+title);td.append(field);
+ }else if(type==='heading')td.textContent=name;
+ else td.id=id+i;
+ });
+}
+row('compare','無凸（＋1）','normal','cards');
+row('compare','完凸（＋2）','full','cards');
+row('compare','礼装ボーナス','bonus');
+row('compare','秒数 / 周','sec','number');
+row('compare','期待値 / 周','drop');
+row('compare','周回数 / 箱','laps','big');
+row('compare','消費AP / 箱','needed');
+row('compare','自然回復 / 箱','recovered');
+row('compare','金リンゴ / 箱','apples','big');
+row('times','クエスト','','heading');
+row('times','満タン時の箱数','boxes');
+
+row('times','時間 / 箱','time');
+row('times','箱数 / 1時間','rate');
+row('base','クエスト','','heading');
+row('base','礼装なし / 周','base','number');
+row('base','平均枠数 / 周','slots','number');
+row('plan','目標まで','', 'heading');
+row('plan','必要周回数','goalRuns');
+row('plan','所要時間','duration');
+row('plan','金リンゴ','fruit');
+function duration(seconds){
+ if(!Number.isFinite(seconds))return '—';
+ const minutes=Math.ceil(seconds/60);
+ return minutes>=60?Math.floor(minutes/60)+'時間'+minutes%60+'分':minutes+'分';
+}
+let regen=false;
+function update(){
+ $('regen').setAttribute('aria-checked',String(regen));
+ $('regen').textContent=regen?'ON':'OFF';
+ $('recovered0').parentElement.hidden=!regen;
+ $('interval').hidden=$('adjusted').hidden=!regen;
+ $('plain').hidden=regen;
+ const s={};
+ let cardsValid=true;
+ for(const k in defaults)s[k]=$(k).validity.valid?Number($(k).value):NaN;
+ $('note').textContent=!s.target?'目標箱数は1以上の整数で入力してください。':
+ '0箱・所持APゼロからの目安です。平均ドロップで計算し、周回数・分・金リンゴは切り上げます。'+(regen?'最終周の開始までに自然回復するAPを差し引きます。':'');
+ const cap=maxAP(s.level);
+ const valid=Number.isFinite(s.level);
+ $('cap').textContent=valid?cap:'—';
+ $('runs').textContent=!valid?'Lvは1〜200の整数で入力してください':!s.ap?'消費APは1以上の整数で入力してください':
+ '最大APで '+Math.floor(cap/s.ap)+' 周　・　残り '+cap%s.ap+' AP';
+ for(let i=0;i<2;i++){
+ const normal=s['normal'+i],full=s['full'+i],count=normal+full;
+ const bonus=count<=6?normal+2*full:NaN;
+ if(!Number.isFinite(bonus))cardsValid=false;
+ $('bonus'+i).textContent=Number.isFinite(bonus)?count+'枚 / ＋'+bonus:count>6?'合計6枚まで':'0〜6の整数';
+ const drop=s['base'+i]+s['slots'+i]*bonus,laps=s.cost/drop,t=laps*s['sec'+i];
+ const recovery=regen?Math.min(laps*s.ap,t/300):0;
+ const show=(id,n,unit='',digits=2)=>$(id+i).textContent=Number.isFinite(n)?Number(n.toFixed(digits))+' '+unit:'—';
+ const total=s.cost*s.target/drop;
+ const runs=Math.max(1,Math.ceil(total-Number.EPSILON*total));
+ const seconds=s['sec'+i];
+ const recovered=regen?Math.min((runs-1)*s.ap,Math.floor((runs-1)*seconds/300)):0;
+ const apples=valid?Math.ceil((runs*s.ap-recovered)/cap):NaN;
+ show('goalRuns',runs,'周');
+ $('duration'+i).textContent=duration(runs*seconds);
+ show('fruit',apples,'個');
+ show('drop',drop,'個');show('laps',laps,'周');show('needed',laps*s.ap,'AP',1);
+ show('recovered',recovery,'AP');
+ show('apples',valid?(laps*s.ap-recovery)/cap:NaN,'個',3);
+ show('boxes',valid?Math.floor(cap/s.ap)/laps:NaN,'箱');
+ show('time',t,'秒',1);show('rate',3600/t,'箱');
+ }
+ if(cardsValid&&Object.keys(defaults).every(k=>Number.isFinite(s[k])))try{localStorage.setItem(key,JSON.stringify(s))}catch{}
+}
+function load(s){regen=false;for(const k in defaults)$(k).value=s[k];update()}
+let saved={};
+try{
+ saved=JSON.parse(localStorage.getItem(key));
+ if(!saved){
+ const old=JSON.parse(localStorage.getItem('fgo-xmas-26-v2'));
+ if(old){
+ saved={...old,level:200};
+ for(const i of [0,1]){
+ const bonus=old['bonus'+i];
+ const full=bonus===defaults['normal'+i]+2?1:Math.max(0,bonus-6);
+ saved['full'+i]=full;
+ saved['normal'+i]=bonus-2*full;
+ }
+ }
+ }
+}catch{}
+load({...defaults,...saved});
+$('regen').onclick=()=>{regen=!regen;update()};
+document.addEventListener('input',update);
+$('reset').onclick=()=>load(defaults);
+</script>
+</html>
