@@ -1,0 +1,81 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>しんバンド</title>
+<style>
+*{box-sizing:border-box;user-select:none;-webkit-touch-callout:none}
+body{margin:0;color:#21202c;background:#fff9e9;font: bold 16px 'Hiragino Maru Gothic ProN','Hiragino Sans',sans-serif}
+main{height:100dvh;display:flex;flex-direction:column;min-height:300px}
+#sky{flex:1;min-height:0;position:relative;overflow:hidden;background:linear-gradient(#70d6ff,#c3f3ff);background-size:cover;background-position:center}
+#land{position:absolute;width:100%;height:100%}
+header,nav,footer,.row{display:flex;align-items:center;gap:1.2vmin}
+header{position:relative;padding:2.8vmin 3.6vw;justify-content:space-between}
+h1{margin:0;font:1000 clamp(18px,4.8vmin,54px)/1.2 'Hiragino Sans',sans-serif;letter-spacing:-.07em;paint-order:stroke fill;-webkit-text-stroke:.15em #21202c;color:white;filter:drop-shadow(0 .08em #21202c);transform:rotate(-4deg)}
+h1 span{color:#ffe24a}
+button,select{font:inherit;color:inherit;cursor:pointer;background:white;border:solid .26vmin;border-radius:2em;padding:.6em 1em;box-shadow:0 .36vmin #21202c;touch-action:manipulation}
+button:active{transform:translateY(2px);box-shadow:none}
+button:hover{filter:brightness(.95)}
+nav button,.circle{display:grid;place-items:center;padding:0;width:clamp(32px,6.4vmin,66px);aspect-ratio:1}
+button svg{width:52%;height:52%;fill:none;stroke:currentColor;stroke-width:2.3;stroke-linejoin:round;stroke-linecap:round}
+#shuffle{background:#ffe351}
+#band{position:absolute;bottom:3%;left:3%;width:94%;height:74%;display:flex;align-items:end}
+.slot{height:100%;width:14.2857%;position:relative;display:flex;justify-content:center;align-items:end;cursor:pointer;touch-action:none}
+.slot:before{content:"";position:absolute;width:92%;height:6%;background:#24583535;border-radius:50%}
+.slot img{max-width:98%;max-height:97%;margin-bottom:6%;transform-origin:50% 100%;pointer-events:none;filter:drop-shadow(0 2px 0 #fff9)}
+.slot.empty img{width:88%;opacity:.68;animation:idle 3s ease-in-out infinite alternate}
+.slot.target img,.slot:hover img{filter:drop-shadow(0 0 6px white);opacity:1}
+.slot.target:before{background:#fff583}
+.slot.quiet img{opacity:.42}
+@keyframes idle{to{transform:rotate(4deg) translateY(-3%)}}
+.menu{position:absolute;bottom:3%;display:flex;gap:3px;z-index:4;padding:4px;background:#21202c;border-radius:32px}
+.menu button{width:clamp(28px,4vmin,42px);border:none}
+.slot:first-child .menu{left:0}.slot:last-child .menu{right:0}
+.on{background:#ffbc47!important}
+footer{position:relative;flex-direction:column;border-top:solid .4vmin;padding:1.6vmin 0 2.7vmin;gap:1.6vmin}
+#hint{font-size:clamp(11px,1.8vmin,18px);text-align:center}
+.tile{width:min(8.6vw,10.6vmin,106px);aspect-ratio:1;border-radius:27%;padding:0;position:relative;touch-action:none;display:grid;place-items:center;box-shadow:inset 0 -.6vmin #0002,0 .4vmin #21202c}
+.tile img{width:78%;height:78%;object-fit:contain;pointer-events:none}
+.tile small{position:absolute;right:-4%;bottom:-4%;background:white;border:1.5px solid;border-radius:50%;width:1.6em;line-height:1.4em;font-size:clamp(8px,1.45vmin,14px)}
+.tile.used{opacity:.38;box-shadow:none}
+.tile.picked{outline:3px solid #fa5a24;outline-offset:3px;transform:translateY(-4px)}
+#ghost{position:fixed;pointer-events:none;transform:translate(-50%,-75%) scale(1.15) rotate(-8deg);z-index:9}
+dialog{color:inherit;border:3px solid;border-radius:24px;background:#fffaec;width:min(94vw,500px);padding:22px}
+dialog::backdrop{background:#10193188}dialog button,select{font-size:14px;margin:5px 0}
+#preview{height:110px;max-width:35%;object-fit:contain}
+p{font-size:14px;line-height:1.7}
+@media(orientation:portrait){.tile{width:16vw}.row{display:contents}#keys{display:grid;grid-template-columns:repeat(5,1fr);gap:2vw}footer{padding-bottom:4vw}#band{height:72%}header{padding:16px 3vw}h1{font-size:5.6vw}}
+@media(orientation:landscape){#keys{display:grid;gap:1.7vmin}.row{justify-content:center}.row:last-child{align-self:start;justify-content:flex-start}}
+.tile{min-height:0;overflow:visible;grid-template-rows:100%;grid-template-columns:100%}
+#keys .row:last-child .tile:last-child{order:-1}
+@media(orientation:portrait){#keys .row:last-child .tile:last-child{order:0;grid-row:4;grid-column:1}}
+#sample{position:absolute;top:1%;left:50%;transform:translateX(-50%);height:22%;filter:drop-shadow(1px 2px white);pointer-events:none}
+@media(orientation:portrait) and (min-aspect-ratio:1/3) and (max-aspect-ratio:3/4){
+#band{height:80%;flex-wrap:wrap;justify-content:center}
+.slot{width:24%;height:50%}
+.slot img{max-width:86%}
+.slot.empty img{width:77%}
+#sample{height:14%;left:40%;top:2%}
+#land use[href="#cloud"]{transform:scale(1.5,.48)}
+}
+</style>
+<main><section id="sky">
+<svg id="land" viewBox="0 0 1400 520" preserveAspectRatio="none">
+<defs><g id="cloud" fill="#fff"><path d="M0 60Q-15 20 38 23C53 -23 130 -13 138 26Q197 21 189 63Q110 70 0 60"/></g>
+<g id="flower" fill="#fff"><circle r="6" cy="-6"/><circle r="6" cy="6"/><circle r="6" cx="-6"/><circle r="6" cx="6"/><circle r="5" fill="#ffb921"/></g></defs>
+<use href="#cloud" x="-32" y="158"/><use href="#cloud" transform="translate(415 65) scale(.77)"/><use href="#cloud" transform="translate(895 119) scale(.6)"/><use href="#cloud" x="1260" y="182"/>
+<path fill="#86d873" d="M0 312Q220 203 586 367Q1150 199 1400 308V520H0"/>
+<path fill="#b9ed65" d="M0 355Q350 307 790 370T1400 329V520H0"/>
+<path fill="#d0f581" d="M0 437Q700 355 1400 439V520H0"/>
+<use href="#flower" x="40" y="405"/><use href="#flower" x="238" y="478"/><use href="#flower" x="793" y="443"/><use href="#flower" x="1360" y="465"/>
+</svg>
+<header><h1><span>しん</span>バンド</h1><nav>
+<button id="shuffle" title="おまかせ"></button><button id="pause" title="一時停止"></button><button id="clearAll" title="全員を戻す"></button><button id="edit" title="素材の設定"></button>
+</nav></header><img id="sample" hidden><div id="band"></div></section>
+<footer><div id="hint"></div><div id="keys"><div class="row"></div><div class="row"></div></div></footer></main>
+<dialog id="panel"><button style="float:right" id="closeBtn">閉じる</button><h2>素材の設定</h2>
+<div class="row" style="display:flex"><img id="preview"><select id="choose"></select></div>
+<p id="statusText"></p>
+<button id="record">● 4秒録音</button> <button id="soundBtn">音を選ぶ</button> <button id="artBtn">絵を選ぶ</button>
+<button id="exportSounds">設定済みの音源を書き出す</button>
+<p>録音はボタンを押してマイクを許可すると始まります。音は4秒ごとに繰り返します。長い音は最初の4秒を使います。</p>
+<button id="restore">このキャラを元に戻す</button><hr>
+<button id="bgBtn">背景を選ぶ</button> <button id="bgReset">背景を戻す</button>
+<p>変更はこのブラウザに保存します。</p></dialog>
+<script src="app.js"></script></html>
