@@ -15,7 +15,7 @@ const colors=['#ff8742','#ff5543','#b6bcc7','#ffcf47','#72ee68','#ca7553','#9cfd
 const paths={shuffle:'M3 6H6C11 6 13 18 18 18H21M17 14L21 18L17 22M3 18H6L9 15M15 8L18 6H21M17 2L21 6L17 10',pause:'M8 5V19M16 5V19',play:'M6 4L20 12L6 20Z',clearAll:'M4 10A8.5 8.5 0 1 1 5 17M3 4V11H10',edit:'M3 6H9M14 6H21M3 18H14M19 18H21M9 3H14V9H9ZM14 15H19V21H14Z',mute:'M3 9H7L12 4V20L7 15H3ZM16 10L21 15M16 15L21 10',solo:'M3 16V11A9 9 0 0 1 21 11V16M3 13H7V20H3ZM21 13H17V20H21Z',remove:'M5 5L19 19M19 5L5 19'}
 function icon(el,name){el.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[name]+'"/></svg>';el.setAttribute('aria-label',el.title)}
 for(let b of document.querySelectorAll('nav button'))icon(b,b.id)
-let slots=Array(7).fill(null),chosen=null,menu=-1,solo=-1,drag,paused=false,ctx,epoch=0,elapsed=0
+let slots=Array(7).fill(null),menu=-1,solo=-1,drag,paused=false,ctx,epoch=0,elapsed=0
 const art={},sounds={},voices=new Map(),tiles=[]
 const defaultSounds = new Map()
 const loadingDefaults = new Set()
@@ -61,12 +61,11 @@ function sync(){
 }
 function render(){
  sync()
- $('sample').hidden=chosen===null;if(chosen!==null)$('sample').src=picture(chosen)
  $('band').replaceChildren()
  slots.forEach((s,k)=>{
  let d=document.createElement('div');d.className='slot'+(!s?' empty':(solo<0?s.muted:solo!==k)?' quiet':'');d.dataset.k=k
  let im=new Image();im.src=s?picture(s.id):asset(1);im.style.animationDelay=-k*.73+'s';d.append(im)
- d.onclick=()=>{if(chosen!==null)place(k,chosen);else if(s){menu=menu===k?-1:k;render()}}
+ d.onclick=()=>{if(s){menu=menu===k?-1:k;render()}}
  if(menu===k&&s){
  let bar=document.createElement('div');bar.className='menu'
  for(let [key,label] of Object.entries({mute:'ミュート',solo:'ソロ',remove:'外す'})){
@@ -78,16 +77,23 @@ function render(){
  $('band').append(d)
  })
  tiles.forEach((tile, id) => {
-  tile.classList.toggle('used', slots.some(slot => slot?.id === id))
-  tile.classList.toggle('picked', chosen === id)
+  tile.disabled = slots.some(slot => slot?.id === id)
  })
- $('hint').textContent=chosen!==null?'置きたいところをタップ！':paused?'▶ でつづける':slots.some(Boolean)?'ステージのキャラをタップして操作':'アイコンを上の子にのせてね！'
+ $('hint').textContent=paused?'▶ でつづける':'アイコンをドラッグして、ステージに置いてね！'
 }
 function place(k,i){
- audioStart();let old=slots.findIndex(s=>s?.id===i)
- if(old>=0)slots[old]=null
- slots[k]={id:i};chosen=null;menu=solo=-1;onCharacterSelected(i);render()
+ if(slots.some(slot => slot?.id === i))return
+ audioStart()
+ slots[k]={id:i};menu=solo=-1;onCharacterSelected(i);render()
  if(!sounds[i])loadDefaultSound(i)
+}
+function dragTarget(event){
+ return document.elementFromPoint(event.clientX, event.clientY)?.closest('.slot')
+}
+function clearDrag(){
+ drag?.ghost?.remove()
+ drag = null
+ for(const slot of $('band').children)slot.classList.remove('target')
 }
 colors.forEach((c,i)=>{
  const t=document.createElement('button')
@@ -99,36 +105,39 @@ colors.forEach((c,i)=>{
  const iconAsset = special ? 3 : 2
  t.innerHTML='<img alt="" draggable="false" src="'+asset(iconAsset)+'" style="'+([16,17].includes(i)?'filter:invert(1)':'')+'"><small>'+(i+1)+'</small>'
  document.querySelectorAll('.row')[i<10?0:1].append(t);tiles.push(t)
- t.onpointerdown=e=>{if(drag||e.button!==0)return;t.setPointerCapture(e.pointerId);drag={x:e.clientX,y:e.clientY,i,p:e.pointerId}}
- t.onpointermove=e=>{
- if(!drag||drag.p!==e.pointerId)return
- if(!drag.g&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)>5){
-  drag.g=t.cloneNode(true)
-  drag.g.id='ghost'
-  drag.g.classList.remove('used', 'picked')
-  document.body.append(drag.g)
+ t.onpointerdown = event => {
+  if(drag || t.disabled || event.button !== 0)return
+  t.setPointerCapture(event.pointerId)
+  drag = {x: event.clientX, y: event.clientY, pointerId: event.pointerId}
  }
- if(drag.g){Object.assign(drag.g.style,{left:e.clientX+'px',top:e.clientY+'px'});let hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot');for(let d of $('band').children)d.classList.toggle('target',d===hit)}
+ t.onpointermove = event => {
+  if(drag?.pointerId !== event.pointerId)return
+  if(!drag.ghost){
+   if(Math.hypot(event.clientX - drag.x, event.clientY - drag.y) <= 5)return
+   drag.ghost = t.cloneNode(true)
+   drag.ghost.id = 'ghost'
+   document.body.append(drag.ghost)
+  }
+  Object.assign(drag.ghost.style, {left: event.clientX + 'px', top: event.clientY + 'px'})
+  const target = dragTarget(event)
+  for(const slot of $('band').children)slot.classList.toggle('target', slot === target)
  }
- t.onlostpointercapture=t.onpointercancel=t.onpointerup=e=>{
- if(!drag||drag.p!==e.pointerId)return
- let g=drag.g;drag=null;g?.remove()
- if(e.type==='pointerup'){
- let hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('.slot')
- if(g&&hit)return place(+hit.dataset.k,i)
- if(!g){audioStart();chosen=chosen===i?null:i;menu=-1;onCharacterSelected(i)}
- }render()
+ t.onlostpointercapture = t.onpointercancel = t.onpointerup = event => {
+  if(drag?.pointerId !== event.pointerId)return
+  const target = drag.ghost && event.type === 'pointerup' ? dragTarget(event) : null
+  clearDrag()
+  if(target)place(Number(target.dataset.k), i)
  }
- t.onclick=e=>{if(!e.detail){chosen=i;onCharacterSelected(i);render()}}
 })
 $('shuffle').onclick=()=>{
+ clearDrag()
  audioStart()
  const ids=colors.map((_,i)=>i)
  slots=slots.map(()=>({id:ids.splice(Math.floor(Math.random()*ids.length),1)[0]}))
- chosen=null;menu=solo=-1;render()
+ menu=solo=-1;render()
  for(const slot of slots)if(!sounds[slot.id])loadDefaultSound(slot.id)
 }
-$('clearAll').onclick=()=>{slots.fill(null);menu=solo=-1;chosen=null;render()}
+$('clearAll').onclick=()=>{clearDrag();slots.fill(null);menu=solo=-1;render()}
 $('pause').onclick=()=>{audioStart();paused=!paused;paused?ctx.suspend():ctx.resume();$('pause').title=paused?'再開':'一時停止';icon($('pause'),paused?'play':'pause');render()}
 function animate(){
  if(ctx&&!paused)elapsed=ctx.currentTime-epoch
